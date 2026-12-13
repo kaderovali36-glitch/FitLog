@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Calculator, Check, Flame } from 'lucide-react';
+import { Calculator, Check, Flame, Scale } from 'lucide-react';
 import { api } from '../lib/api';
 import { calcMacros, calcUsNavyBodyFat, estimateOneRepMax } from '../lib/fitnessMath';
 import { hapticNotify } from '../lib/telegram';
@@ -19,7 +19,7 @@ interface CalculatorsTabProps {
   onProfileUpdated: (p: UserProfile) => void;
 }
 
-type CalcMode = '1rm' | 'macros';
+type CalcMode = '1rm' | 'barbell' | 'macros';
 
 export function CalculatorsTab({
   profile,
@@ -37,17 +37,17 @@ export function CalculatorsTab({
 
   // --- 1ПМ ---
   const [liftType, setLiftType] = useState<'bench' | 'squat' | 'deadlift' | 'custom'>('bench');
-  const [rmWeight, setRmWeight] = useState<number>(80);
-  const [rmReps, setRmReps] = useState<number>(6);
+  const [rmWeight, setRmWeight] = useState('80');
+  const [rmReps, setRmReps] = useState('6');
 
-  const oneRm = useMemo(() => estimateOneRepMax(rmWeight, rmReps), [rmWeight, rmReps]);
+  const oneRm = useMemo(() => estimateOneRepMax(Number(rmWeight) || 0, Number(rmReps) || 0), [rmWeight, rmReps]);
 
   const applyLiftFromDiary = (kind: 'bench' | 'squat' | 'deadlift') => {
     setLiftType(kind);
     const stat = overview?.bigThree?.[kind];
     if (stat) {
-      setRmWeight(stat.bestWeight);
-      setRmReps(stat.bestReps);
+      setRmWeight(String(stat.bestWeight));
+      setRmReps(String(stat.bestReps));
       showToast('Подставлено из твоего лучшего подхода в дневнике');
     } else {
       showToast('По этому упражнению пока нет записей в дневнике');
@@ -64,23 +64,27 @@ export function CalculatorsTab({
 
   // --- КБЖУ ---
   const [mSex, setMSex] = useState<Sex>(profile.sex);
-  const [mAge, setMAge] = useState<number>(profile.age || 25);
-  const [mWeight, setMWeight] = useState<number>(latestWeight);
-  const [mHeight, setMHeight] = useState<number>(profile.heightCm || 178);
+  const [mAge, setMAge] = useState(String(profile.age || 25));
+  const [mWeight, setMWeight] = useState(String(latestWeight));
+  const [mHeight, setMHeight] = useState(String(profile.heightCm || 178));
   const [mBodyFat, setMBodyFat] = useState<string>(
     latestFat !== null ? String(latestFat) : ''
   );
   const [mActivity, setMActivity] = useState<ActivityLevel>(profile.activityLevel);
   const [mGoal, setMGoal] = useState<NutritionGoal>(profile.nutritionGoal);
   const [savingMacros, setSavingMacros] = useState(false);
+  const [barWeight, setBarWeight] = useState('20');
+  const [platesKgPerSide, setPlatesKgPerSide] = useState('');
+  const [platesLbPerSide, setPlatesLbPerSide] = useState('');
+  const totalBarKg = (Number(barWeight) || 0) + 2 * ((Number(platesKgPerSide) || 0) + (Number(platesLbPerSide) || 0) * 0.45359237);
 
   const macroResult = useMemo(
     () =>
       calcMacros({
         sex: mSex,
-        age: Math.max(12, mAge || 25),
-        weightKg: Math.max(30, mWeight || 70),
-        heightCm: Math.max(100, mHeight || 175),
+        age: Math.max(12, Number(mAge) || 25),
+        weightKg: Math.max(30, Number(mWeight) || 70),
+        heightCm: Math.max(100, Number(mHeight) || 175),
         activity: mActivity,
         goal: mGoal,
         bodyFatPct: mBodyFat ? Number(mBodyFat) : null,
@@ -93,8 +97,8 @@ export function CalculatorsTab({
     try {
       const updated = await api.updateProfile({
         sex: mSex,
-        age: mAge,
-        heightCm: mHeight,
+        age: Number(mAge) || 25,
+        heightCm: Number(mHeight) || 178,
         activityLevel: mActivity,
         nutritionGoal: mGoal,
         targetCalories: macroResult.targetCalories,
@@ -127,7 +131,7 @@ export function CalculatorsTab({
       )}
 
       {/* Переключатель калькуляторов */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-tg-secondary p-1.5">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-tg-secondary p-1.5">
         <button
           onClick={() => setMode('1rm')}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
@@ -136,6 +140,13 @@ export function CalculatorsTab({
         >
           <Calculator className="h-3.5 w-3.5" />
           1ПМ
+        </button>
+        <button
+          onClick={() => setMode('barbell')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${mode === 'barbell' ? 'bg-tg-button text-tg-buttonText' : 'text-tg-hint'}`}
+        >
+          <Scale className="h-3.5 w-3.5" />
+          Штанга
         </button>
         <button
           onClick={() => setMode('macros')}
@@ -147,6 +158,26 @@ export function CalculatorsTab({
           КБЖУ
         </button>
       </div>
+
+      {mode === 'barbell' && (
+        <div className="rounded-2xl bg-tg-secondary p-4 space-y-3">
+          <h2 className="text-sm font-bold">Калькулятор веса штанги</h2>
+          <p className="text-[11px] text-tg-hint">Укажи вес блинов на одну сторону. Итог посчитается с блинами с обеих сторон.</p>
+          <label className="block text-[11px] text-tg-hint">Вес пустого грифа (кг)
+            <input type="number" inputMode="decimal" step="0.5" value={barWeight} onChange={(e) => setBarWeight(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-sm font-semibold text-tg-text outline-none focus:border-tg-button" />
+          </label>
+          <label className="block text-[11px] text-tg-hint">Блины на сторону (кг)
+            <input type="number" inputMode="decimal" step="0.5" placeholder="0" value={platesKgPerSide} onChange={(e) => setPlatesKgPerSide(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-sm font-semibold text-tg-text outline-none focus:border-tg-button" />
+          </label>
+          <label className="block text-[11px] text-tg-hint">Блины на сторону (lb)
+            <input type="number" inputMode="decimal" step="0.5" placeholder="0" value={platesLbPerSide} onChange={(e) => setPlatesLbPerSide(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-sm font-semibold text-tg-text outline-none focus:border-tg-button" />
+          </label>
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-center">
+            <div className="text-xs text-tg-hint">Общий вес</div>
+            <div className="text-2xl font-extrabold text-emerald-400">{Math.round(totalBarKg * 100) / 100} кг</div>
+          </div>
+        </div>
+      )}
 
       {/* 1. КАЛЬКУЛЯТОР 1ПМ */}
       {mode === '1rm' && (
@@ -189,7 +220,7 @@ export function CalculatorsTab({
                   type="number"
                   step="0.5"
                   value={rmWeight}
-                  onChange={(e) => setRmWeight(Number(e.target.value) || 0)}
+                  onChange={(e) => setRmWeight(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-base font-bold outline-none focus:border-tg-button"
                 />
               </label>
@@ -200,7 +231,7 @@ export function CalculatorsTab({
                   min={1}
                   max={30}
                   value={rmReps}
-                  onChange={(e) => setRmReps(Math.max(1, Math.min(30, Number(e.target.value) || 1)))}
+                  onChange={(e) => setRmReps(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-base font-bold outline-none focus:border-tg-button"
                 />
               </label>
@@ -287,7 +318,7 @@ export function CalculatorsTab({
                 <input
                   type="number"
                   value={mAge}
-                  onChange={(e) => setMAge(Number(e.target.value) || 0)}
+                  onChange={(e) => setMAge(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm font-semibold outline-none focus:border-tg-button"
                 />
               </label>
@@ -297,7 +328,7 @@ export function CalculatorsTab({
                   type="number"
                   step="0.1"
                   value={mWeight}
-                  onChange={(e) => setMWeight(Number(e.target.value) || 0)}
+                  onChange={(e) => setMWeight(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm font-semibold outline-none focus:border-tg-button"
                 />
               </label>
@@ -306,7 +337,7 @@ export function CalculatorsTab({
                 <input
                   type="number"
                   value={mHeight}
-                  onChange={(e) => setMHeight(Number(e.target.value) || 0)}
+                  onChange={(e) => setMHeight(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm font-semibold outline-none focus:border-tg-button"
                 />
               </label>

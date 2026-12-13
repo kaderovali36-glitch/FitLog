@@ -86,6 +86,8 @@ export function WorkoutTab({
   const [finishResult, setFinishResult] = useState<FinishWorkoutResult | null>(null);
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [setNumberDrafts, setSetNumberDrafts] = useState<Record<string, string>>({});
+  const [templateNumberDrafts, setTemplateNumberDrafts] = useState<Record<string, string>>({});
 
   // Живой таймер длительности и таймер отдыха
   useEffect(() => {
@@ -485,12 +487,9 @@ export function WorkoutTab({
                           <input
                             type="number"
                             step="0.5"
-                            value={s.weightKg}
-                            onChange={(e) =>
-                              handleUpdateSet(ex.id, s, {
-                                weightKg: Math.max(0, Number(e.target.value) || 0),
-                              })
-                            }
+                            value={setNumberDrafts[`w${s.id}`] ?? String(s.weightKg)}
+                            onChange={(e) => setSetNumberDrafts((drafts) => ({ ...drafts, [`w${s.id}`]: e.target.value }))}
+                            onBlur={(e) => { const value = e.target.value; const key = `w${s.id}`; if (value.trim()) void handleUpdateSet(ex.id, s, { weightKg: Math.max(0, Number(value) || 0) }).then(() => setSetNumberDrafts((drafts) => { const next = { ...drafts }; delete next[key]; return next; })); }}
                             className="w-full bg-transparent text-center text-xs font-bold outline-none"
                           />
                           <button
@@ -519,12 +518,9 @@ export function WorkoutTab({
                           </button>
                           <input
                             type="number"
-                            value={s.reps}
-                            onChange={(e) =>
-                              handleUpdateSet(ex.id, s, {
-                                reps: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                              })
-                            }
+                            value={setNumberDrafts[`r${s.id}`] ?? String(s.reps)}
+                            onChange={(e) => setSetNumberDrafts((drafts) => ({ ...drafts, [`r${s.id}`]: e.target.value }))}
+                            onBlur={(e) => { const value = e.target.value; const key = `r${s.id}`; if (value.trim()) void handleUpdateSet(ex.id, s, { reps: Math.max(0, Math.round(Number(value) || 0)) }).then(() => setSetNumberDrafts((drafts) => { const next = { ...drafts }; delete next[key]; return next; })); }}
                             className="w-full bg-transparent text-center text-xs font-bold outline-none"
                           />
                           <button
@@ -973,42 +969,25 @@ export function WorkoutTab({
                       <div className="flex items-center gap-1.5 shrink-0">
                         <input
                           type="number"
-                          value={it.targetSets}
-                          onChange={(e) =>
-                            setTplItems((arr) =>
-                              arr.map((x, i) =>
-                                i === idx
-                                  ? { ...x, targetSets: Math.max(1, Number(e.target.value) || 1) }
-                                  : x
-                              )
-                            )
-                          }
+                          value={templateNumberDrafts[`s${idx}`] ?? String(it.targetSets)}
+                          onChange={(e) => setTemplateNumberDrafts((drafts) => ({ ...drafts, [`s${idx}`]: e.target.value }))}
+                          onBlur={(e) => { if (e.target.value.trim()) { const value = Math.max(1, Number(e.target.value) || 1); setTplItems((arr) => arr.map((x, i) => i === idx ? { ...x, targetSets: value } : x)); setTemplateNumberDrafts((drafts) => { const next = { ...drafts }; delete next[`s${idx}`]; return next; }); } }}
                           className="w-10 rounded bg-black/30 py-1 text-center"
                         />
                         <span>×</span>
                         <input
                           type="number"
-                          value={it.repMin}
-                          onChange={(e) =>
-                            setTplItems((arr) =>
-                              arr.map((x, i) =>
-                                i === idx ? { ...x, repMin: Number(e.target.value) || 6 } : x
-                              )
-                            )
-                          }
+                          value={templateNumberDrafts[`min${idx}`] ?? String(it.repMin)}
+                          onChange={(e) => setTemplateNumberDrafts((drafts) => ({ ...drafts, [`min${idx}`]: e.target.value }))}
+                          onBlur={(e) => { if (e.target.value.trim()) { const value = Number(e.target.value); setTplItems((arr) => arr.map((x, i) => i === idx ? { ...x, repMin: value } : x)); setTemplateNumberDrafts((drafts) => { const next = { ...drafts }; delete next[`min${idx}`]; return next; }); } }}
                           className="w-10 rounded bg-black/30 py-1 text-center"
                         />
                         <span>-</span>
                         <input
                           type="number"
-                          value={it.repMax}
-                          onChange={(e) =>
-                            setTplItems((arr) =>
-                              arr.map((x, i) =>
-                                i === idx ? { ...x, repMax: Number(e.target.value) || 12 } : x
-                              )
-                            )
-                          }
+                          value={templateNumberDrafts[`max${idx}`] ?? String(it.repMax)}
+                          onChange={(e) => setTemplateNumberDrafts((drafts) => ({ ...drafts, [`max${idx}`]: e.target.value }))}
+                          onBlur={(e) => { if (e.target.value.trim()) { const value = Number(e.target.value); setTplItems((arr) => arr.map((x, i) => i === idx ? { ...x, repMax: value } : x)); setTemplateNumberDrafts((drafts) => { const next = { ...drafts }; delete next[`max${idx}`]; return next; }); } }}
                           className="w-10 rounded bg-black/30 py-1 text-center"
                         />
                         <button

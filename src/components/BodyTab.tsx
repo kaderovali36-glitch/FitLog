@@ -65,7 +65,7 @@ export function BodyTab({
   const latestFat = measurements.map(estimateFat).find((value) => value !== null) ?? null;
   const latestRatioMeasurement = measurements.find((m) => m.waistCm !== null && m.shoulderCm != null && m.shoulderCm > 0);
   const waistShoulderRatio = latestRatioMeasurement
-    ? Math.round((latestRatioMeasurement.waistCm! / latestRatioMeasurement.shoulderCm!) * 100) / 100
+    ? Math.round((latestRatioMeasurement.shoulderCm! / latestRatioMeasurement.waistCm!) * 100) / 100
     : null;
 
   const chartPoints: ChartPoint[] = measurements
@@ -180,7 +180,7 @@ export function BodyTab({
           <div className="text-[10px] text-tg-hint">{latestFat !== null ? 'расчёт по замерам' : 'нужны замеры'}</div>
         </div>
         <div className="rounded-2xl bg-tg-secondary p-3">
-          <div className="text-[11px] text-tg-hint">Талия / плечи</div>
+          <div className="text-[11px] text-tg-hint">Плечи / талия</div>
           <div className="mt-1 text-lg font-extrabold">{waistShoulderRatio !== null ? waistShoulderRatio.toFixed(2) : '—'}</div>
           <div className="text-[10px] text-tg-hint">отношение обхватов</div>
         </div>
